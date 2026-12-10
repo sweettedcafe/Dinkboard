@@ -1,0 +1,6 @@
+{
+  "name": "DinkBoard — Pickleball Open Play",
+  "description": "Interactive pickleball open play court rotation board with color-coded skill chips, fixed pairs, live wait timers, and configurable court tiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
