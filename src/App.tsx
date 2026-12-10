@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, RotateCcw, Undo2 } from 'lucide-react';
+import { Link2, Minus, Plus, RotateCcw, Undo2 } from 'lucide-react';
 import { ChipContextMenu } from './components/ChipContextMenu';
 import { CourtCard } from './components/CourtCard';
 import { WaitingRack } from './components/WaitingRack';
@@ -53,6 +53,7 @@ export default function App() {
   const [dragSource, setDragSource] = useState<DragSource | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [isResetMenuOpen, setIsResetMenuOpen] = useState(false);
+  const [autoPairToCourt, setAutoPairToCourt] = useState(true);
 
   const resetMenuRef = useRef<HTMLDivElement>(null);
 
@@ -146,7 +147,7 @@ export default function App() {
           };
         }
 
-        const nextCourts = prev.courts.map((court) => {
+        let nextCourts = prev.courts.map((court) => {
           const tiles = [...court.tiles];
 
           // Clear source tile if moving from another court/tile
@@ -171,6 +172,78 @@ export default function App() {
           nextQueueIds = [displacedPlayerId, ...nextQueueIds];
         }
 
+        // Auto-bring fixed partner onto an available tile on the same court
+        if (autoPairToCourt) {
+          const movingPlayer = nextPlayers[playerId];
+          const movingNameLower = movingPlayer.name.trim().toLowerCase();
+          const movingPartnerLower = movingPlayer.fixedPartnerName.trim().toLowerCase();
+
+          const partner = Object.values(nextPlayers).find((p) => {
+            if (p.id === playerId) return false;
+            const pNameLower = p.name.trim().toLowerCase();
+            const pPartnerLower = p.fixedPartnerName.trim().toLowerCase();
+            const forwardMatch =
+              movingPlayer.isFixed &&
+              movingPartnerLower.length > 0 &&
+              pNameLower === movingPartnerLower;
+            const reverseMatch =
+              p.isFixed && pPartnerLower.length > 0 && pPartnerLower === movingNameLower;
+            return forwardMatch || reverseMatch;
+          });
+
+          if (partner) {
+            const partnerInQueue = nextQueueIds.includes(partner.id);
+            const partnerCourtLoc = (() => {
+              for (const c of nextCourts) {
+                const idx = c.tiles.indexOf(partner.id);
+                if (idx !== -1) return { courtId: c.id, tileIndex: idx };
+              }
+              return null;
+            })();
+
+            const partnerAlreadyOnTarget = partnerCourtLoc?.courtId === targetCourtId;
+            const partnerOnSameSourceCourt =
+              Boolean(sourceCourtLoc) && partnerCourtLoc?.courtId === sourceCourtLoc?.courtId;
+
+            if (!partnerAlreadyOnTarget && (partnerInQueue || partnerOnSameSourceCourt)) {
+              const updatedTargetCourt = nextCourts.find((c) => c.id === targetCourtId);
+              if (updatedTargetCourt) {
+                // Prefer an open tile on the same side of the net, otherwise any open tile
+                let openPartnerTileIdx = updatedTargetCourt.tiles.findIndex(
+                  (id, idx) =>
+                    id === null &&
+                    idx !== targetTileIndex &&
+                    idx % 2 === targetTileIndex % 2
+                );
+                if (openPartnerTileIdx === -1) {
+                  openPartnerTileIdx = updatedTargetCourt.tiles.findIndex(
+                    (id) => id === null
+                  );
+                }
+
+                if (openPartnerTileIdx !== -1) {
+                  nextCourts = nextCourts.map((court) => {
+                    const tiles = [...court.tiles];
+                    if (partnerOnSameSourceCourt && partnerCourtLoc && court.id === partnerCourtLoc.courtId) {
+                      tiles[partnerCourtLoc.tileIndex] = null;
+                    }
+                    if (court.id === targetCourtId) {
+                      tiles[openPartnerTileIdx] = partner.id;
+                    }
+                    return { ...court, tiles };
+                  });
+
+                  nextQueueIds = nextQueueIds.filter((id) => id !== partner.id);
+                  nextPlayers[partner.id] = {
+                    ...nextPlayers[partner.id],
+                    courtEnteredAt: nextPlayers[partner.id].courtEnteredAt ?? timestamp,
+                  };
+                }
+              }
+            }
+          }
+        }
+
         return {
           ...prev,
           courts: nextCourts,
@@ -180,7 +253,7 @@ export default function App() {
       });
       setSelectedPlayerId(null);
     },
-    [findPlayerCourtLocation]
+    [autoPairToCourt, findPlayerCourtLocation]
   );
 
   const movePlayerToQueue = useCallback(
@@ -832,6 +905,24 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              {/* Auto-bring Fixed Pairs toggle */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoPairToCourt}
+                onClick={() => setAutoPairToCourt((prev) => !prev)}
+                title="Automatically bring a fixed pair's partner to the same court when one is placed"
+                className={[
+                  'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0',
+                  autoPairToCourt
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50',
+                ].join(' ')}
+              >
+                <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Auto-pair Fixed: {autoPairToCourt ? 'On' : 'Off'}</span>
+              </button>
             </div>
 
             {/* Right: Live Session Counts & Undo */}
