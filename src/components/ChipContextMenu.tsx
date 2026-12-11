@@ -68,12 +68,15 @@ export const ChipContextMenu: React.FC<ChipContextMenuProps> = ({
     nameInputRef.current?.focus();
     nameInputRef.current?.select();
 
+    const openedAt = Date.now();
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
       }
     };
-    const handlePointerDown = (e: MouseEvent) => {
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      if (Date.now() - openedAt < 140) return;
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
       }
@@ -81,9 +84,11 @@ export const ChipContextMenu: React.FC<ChipContextMenuProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('touchstart', handlePointerDown, { passive: true });
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('touchstart', handlePointerDown);
     };
   }, [onClose]);
 
@@ -109,7 +114,7 @@ export const ChipContextMenu: React.FC<ChipContextMenuProps> = ({
       style={{ left: pos.left, top: pos.top }}
       role="dialog"
       aria-label={`Edit ${player.name}`}
-      className="fixed z-50 w-80 rounded-xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden"
+      className="fixed z-50 w-80 max-w-[calc(100vw-24px)] rounded-xl bg-white border border-slate-200 shadow-2xl text-slate-900 overflow-hidden"
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/70">
         <span className="text-xs font-semibold text-slate-700">Edit Player Chip</span>

@@ -99,7 +99,7 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
             Waiting Rack
           </h2>
           <p className="text-xs text-slate-500">
-            Drag chips to court tiles · Right-click to edit
+            Drag or tap to place · Double-click or right-click to edit
           </p>
         </div>
         <span className="font-mono-tabular text-xs font-semibold text-slate-600">
@@ -262,7 +262,7 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 place-items-center">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 place-items-center">
             {queuePlayers.map((player) => (
               <div
                 key={player.id}
