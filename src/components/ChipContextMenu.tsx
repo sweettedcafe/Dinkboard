@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Link2, RotateCcw, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Coffee, Link2, RotateCcw, Trash2, X } from 'lucide-react';
 import { Player, SKILL_CONFIG, SkillLevel } from '../types/board';
 
 interface ChipContextMenuProps {
@@ -8,6 +8,7 @@ interface ChipContextMenuProps {
   x: number;
   y: number;
   isOnCourt: boolean;
+  isResting: boolean;
   onClose: () => void;
   onSave: (
     playerId: string,
@@ -20,6 +21,7 @@ interface ChipContextMenuProps {
     }
   ) => void;
   onReturnToQueue: (playerId: string) => void;
+  onMoveToRest: (playerId: string) => void;
   onResetWaitTimer: (playerId: string) => void;
   onDelete: (playerId: string) => void;
 }
@@ -30,9 +32,11 @@ export const ChipContextMenu: React.FC<ChipContextMenuProps> = ({
   x,
   y,
   isOnCourt,
+  isResting,
   onClose,
   onSave,
   onReturnToQueue,
+  onMoveToRest,
   onResetWaitTimer,
   onDelete,
 }) => {
@@ -255,8 +259,8 @@ export const ChipContextMenu: React.FC<ChipContextMenuProps> = ({
 
         {/* Utility row */}
         <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {isOnCourt && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(isOnCourt || isResting) && (
               <button
                 type="button"
                 onClick={() => {
@@ -267,6 +271,19 @@ export const ChipContextMenu: React.FC<ChipContextMenuProps> = ({
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>To Queue</span>
+              </button>
+            )}
+            {!isResting && (
+              <button
+                type="button"
+                onClick={() => {
+                  onMoveToRest(player.id);
+                  onClose();
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap"
+              >
+                <Coffee className="w-3.5 h-3.5" />
+                <span>Rest Time</span>
               </button>
             )}
             <button

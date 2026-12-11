@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link2, Minus, Plus, RotateCcw, Undo2 } from 'lucide-react';
 import { ChipContextMenu } from './components/ChipContextMenu';
 import { CourtCard } from './components/CourtCard';
+import { RestZone } from './components/RestZone';
 import { WaitingRack } from './components/WaitingRack';
 import {
   BoardState,
@@ -32,7 +33,10 @@ function loadInitialBoard(): BoardState {
       parsed.players &&
       Array.isArray(parsed.queueIds)
     ) {
-      return parsed;
+      return {
+        ...parsed,
+        restIds: Array.isArray(parsed.restIds) ? parsed.restIds : [],
+      };
     }
   } catch {
     // Fallback to clean sample state if localStorage is unavailable or malformed
@@ -138,12 +142,14 @@ export default function App() {
         const displacedPlayerId = targetCourt.tiles[targetTileIndex];
         const nextPlayers = { ...prev.players };
         let nextQueueIds = prev.queueIds.filter((id) => id !== playerId);
+        const nextRestIds = (prev.restIds ?? []).filter((id) => id !== playerId);
 
-        // Update moving player's court entry timestamp if arriving from queue
+        // Update moving player's court entry timestamp if arriving from queue or rest
         if (!sourceCourtLoc) {
           nextPlayers[playerId] = {
             ...nextPlayers[playerId],
             courtEnteredAt: timestamp,
+            restEnteredAt: null,
           };
         }
 
@@ -249,6 +255,7 @@ export default function App() {
           courts: nextCourts,
           players: nextPlayers,
           queueIds: nextQueueIds,
+          restIds: nextRestIds,
         };
       });
       setSelectedPlayerId(null);
@@ -258,9 +265,12 @@ export default function App() {
 
   const movePlayerToQueue = useCallback(
     (playerId: string, beforePlayerId?: string) => {
+      const timestamp = Date.now();
       setBoard((prev) => {
         if (!prev.players[playerId]) return prev;
         const sourceCourtLoc = findPlayerCourtLocation(prev, playerId);
+        const currentRestIds = prev.restIds ?? [];
+        const wasResting = currentRestIds.includes(playerId);
 
         const nextCourts = sourceCourtLoc
           ? prev.courts.map((court) =>
@@ -280,10 +290,13 @@ export default function App() {
           [playerId]: {
             ...prev.players[playerId],
             courtEnteredAt: null,
+            restEnteredAt: null,
+            waitingSince: wasResting ? timestamp : prev.players[playerId].waitingSince,
           },
         };
 
         const filteredQueue = prev.queueIds.filter((id) => id !== playerId);
+        const nextRestIds = currentRestIds.filter((id) => id !== playerId);
         let nextQueueIds: string[];
 
         if (beforePlayerId && beforePlayerId !== playerId) {
@@ -298,9 +311,7 @@ export default function App() {
             nextQueueIds = [...filteredQueue, playerId];
           }
         } else {
-          nextQueueIds = sourceCourtLoc
-            ? [...filteredQueue, playerId]
-            : [...filteredQueue, playerId];
+          nextQueueIds = [...filteredQueue, playerId];
         }
 
         return {
@@ -308,12 +319,108 @@ export default function App() {
           courts: nextCourts,
           players: nextPlayers,
           queueIds: nextQueueIds,
+          restIds: nextRestIds,
         };
       });
       setSelectedPlayerId(null);
     },
     [findPlayerCourtLocation]
   );
+
+  const movePlayerToRest = useCallback(
+    (playerId: string, beforePlayerId?: string) => {
+      const timestamp = Date.now();
+      setBoard((prev) => {
+        if (!prev.players[playerId]) return prev;
+        const sourceCourtLoc = findPlayerCourtLocation(prev, playerId);
+
+        const nextCourts = sourceCourtLoc
+          ? prev.courts.map((court) =>
+              court.id === sourceCourtLoc.courtId
+                ? {
+                    ...court,
+                    tiles: court.tiles.map((id, idx) =>
+                      idx === sourceCourtLoc.tileIndex ? null : id
+                    ),
+                  }
+                : court
+            )
+          : prev.courts;
+
+        const existing = prev.players[playerId];
+        const nextPlayers = {
+          ...prev.players,
+          [playerId]: {
+            ...existing,
+            courtEnteredAt: null,
+            restEnteredAt: existing.restEnteredAt ?? timestamp,
+          },
+        };
+
+        const nextQueueIds = prev.queueIds.filter((id) => id !== playerId);
+        const filteredRest = (prev.restIds ?? []).filter((id) => id !== playerId);
+
+        let nextRestIds: string[];
+        if (beforePlayerId && beforePlayerId !== playerId) {
+          const insertIdx = filteredRest.indexOf(beforePlayerId);
+          if (insertIdx !== -1) {
+            nextRestIds = [
+              ...filteredRest.slice(0, insertIdx),
+              playerId,
+              ...filteredRest.slice(insertIdx),
+            ];
+          } else {
+            nextRestIds = [...filteredRest, playerId];
+          }
+        } else {
+          nextRestIds = [...filteredRest, playerId];
+        }
+
+        return {
+          ...prev,
+          courts: nextCourts,
+          players: nextPlayers,
+          queueIds: nextQueueIds,
+          restIds: nextRestIds,
+        };
+      });
+      setSelectedPlayerId(null);
+    },
+    [findPlayerCourtLocation]
+  );
+
+  const handleReturnAllFromRest = useCallback(() => {
+    const timestamp = Date.now();
+    setBoard((prev) => {
+      const currentRestIds = prev.restIds ?? [];
+      if (currentRestIds.length === 0) return prev;
+
+      const nextPlayers = { ...prev.players };
+      const returningIds: string[] = [];
+
+      for (const pid of currentRestIds) {
+        if (nextPlayers[pid]) {
+          nextPlayers[pid] = {
+            ...nextPlayers[pid],
+            restEnteredAt: null,
+            courtEnteredAt: null,
+            waitingSince: timestamp,
+          };
+          returningIds.push(pid);
+        }
+      }
+
+      const existingQueue = prev.queueIds.filter((id) => !returningIds.includes(id));
+
+      return {
+        ...prev,
+        players: nextPlayers,
+        queueIds: [...existingQueue, ...returningIds],
+        restIds: [],
+      };
+    });
+    setSelectedPlayerId(null);
+  }, []);
 
   const handleAddPlayer = (
     name: string,
@@ -335,6 +442,7 @@ export default function App() {
         playCount: 0,
         waitingSince: timestamp,
         courtEnteredAt: null,
+        restEnteredAt: null,
       };
 
       // If fixed with an existing player on the board, sync partner's fixed label too
@@ -432,6 +540,7 @@ export default function App() {
         ...prev,
         players: nextPlayers,
         queueIds: prev.queueIds.filter((id) => id !== playerId),
+        restIds: (prev.restIds ?? []).filter((id) => id !== playerId),
         courts: prev.courts.map((court) => ({
           ...court,
           tiles: court.tiles.map((id) => (id === playerId ? null : id)),
@@ -626,6 +735,7 @@ export default function App() {
           playCount: 0,
           waitingSince: timestamp,
           courtEnteredAt: p.courtEnteredAt ? timestamp : null,
+          restEnteredAt: p.restEnteredAt ? timestamp : null,
         };
       }
       return {
@@ -686,9 +796,18 @@ export default function App() {
     return count;
   }, [board.courts, board.players]);
 
+  const restPlayers = useMemo(() => {
+    return (board.restIds ?? [])
+      .map((id) => board.players[id])
+      .filter((p): p is Player => Boolean(p));
+  }, [board.restIds, board.players]);
+
   const contextPlayer = contextMenu ? board.players[contextMenu.playerId] : undefined;
   const contextPlayerIsOnCourt = contextPlayer
     ? Boolean(findPlayerCourtLocation(board, contextPlayer.id))
+    : false;
+  const contextPlayerIsResting = contextPlayer
+    ? (board.restIds ?? []).includes(contextPlayer.id)
     : false;
 
   const selectedPlayer = selectedPlayerId ? board.players[selectedPlayerId] : undefined;
@@ -774,41 +893,73 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row gap-5 items-start">
-        {/* Left Side: Player Chips Waiting Rack */}
-        <WaitingRack
-          queuePlayers={visibleQueuePlayers}
-          now={now}
-          selectedPlayerId={selectedPlayerId}
-          draggingFromCourt={dragSource?.kind === 'court'}
-          skillFilter={skillFilter}
-          sortMode={sortMode}
-          onChangeSkillFilter={setSkillFilter}
-          onChangeSortMode={setSortMode}
-          onAddPlayer={handleAddPlayer}
-          onLoadSamplePlayers={handleLoadSampleBoard}
-          onSelectPlayer={(pid) =>
-            setSelectedPlayerId((prev) => (prev === pid ? null : pid))
-          }
-          onContextMenuPlayer={(e, pid) => {
-            setContextMenu({ playerId: pid, x: e.clientX, y: e.clientY });
-          }}
-          onDragStartPlayer={(e, pid) => {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', pid);
-            setDragSource({ kind: 'queue', playerId: pid });
-          }}
-          onDragEndPlayer={() => setDragSource(null)}
-          onDropOnQueue={(targetPlayerId) => {
-            if (!dragSource) return;
-            movePlayerToQueue(dragSource.playerId, targetPlayerId);
-            setDragSource(null);
-          }}
-          onClickMoveSelectedToQueue={() => {
-            if (selectedPlayerId) {
-              movePlayerToQueue(selectedPlayerId);
+        {/* Left Side: Player Chips Waiting Rack & Rest Time */}
+        <div className="w-full lg:w-[364px] xl:w-[384px] shrink-0 flex flex-col gap-4">
+          <WaitingRack
+            queuePlayers={visibleQueuePlayers}
+            now={now}
+            selectedPlayerId={selectedPlayerId}
+            draggingFromOutsideQueue={Boolean(dragSource) && dragSource?.kind !== 'queue'}
+            skillFilter={skillFilter}
+            sortMode={sortMode}
+            onChangeSkillFilter={setSkillFilter}
+            onChangeSortMode={setSortMode}
+            onAddPlayer={handleAddPlayer}
+            onLoadSamplePlayers={handleLoadSampleBoard}
+            onSelectPlayer={(pid) =>
+              setSelectedPlayerId((prev) => (prev === pid ? null : pid))
             }
-          }}
-        />
+            onContextMenuPlayer={(e, pid) => {
+              setContextMenu({ playerId: pid, x: e.clientX, y: e.clientY });
+            }}
+            onDragStartPlayer={(e, pid) => {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', pid);
+              setDragSource({ kind: 'queue', playerId: pid });
+            }}
+            onDragEndPlayer={() => setDragSource(null)}
+            onDropOnQueue={(targetPlayerId) => {
+              if (!dragSource) return;
+              movePlayerToQueue(dragSource.playerId, targetPlayerId);
+              setDragSource(null);
+            }}
+            onClickMoveSelectedToQueue={() => {
+              if (selectedPlayerId) {
+                movePlayerToQueue(selectedPlayerId);
+              }
+            }}
+          />
+
+          <RestZone
+            restPlayers={restPlayers}
+            now={now}
+            selectedPlayerId={selectedPlayerId}
+            isDraggingFromOutsideRest={Boolean(dragSource) && dragSource?.kind !== 'rest'}
+            onSelectPlayer={(pid) =>
+              setSelectedPlayerId((prev) => (prev === pid ? null : pid))
+            }
+            onContextMenuPlayer={(e, pid) => {
+              setContextMenu({ playerId: pid, x: e.clientX, y: e.clientY });
+            }}
+            onDragStartPlayer={(e, pid) => {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', pid);
+              setDragSource({ kind: 'rest', playerId: pid });
+            }}
+            onDragEndPlayer={() => setDragSource(null)}
+            onDropOnRest={(targetPlayerId) => {
+              if (!dragSource) return;
+              movePlayerToRest(dragSource.playerId, targetPlayerId);
+              setDragSource(null);
+            }}
+            onClickMoveSelectedToRest={() => {
+              if (selectedPlayerId) {
+                movePlayerToRest(selectedPlayerId);
+              }
+            }}
+            onReturnAllToQueue={handleReturnAllFromRest}
+          />
+        </div>
 
         {/* Right Side: Courts Board */}
         <div className="flex-1 min-w-0 w-full space-y-4">
@@ -943,6 +1094,8 @@ export default function App() {
                 <span aria-hidden="true">·</span>
                 <span>{board.queueIds.length} waiting</span>
                 <span aria-hidden="true">·</span>
+                <span>{restPlayers.length} resting</span>
+                <span aria-hidden="true">·</span>
                 <span>{board.gamesCompleted} done</span>
               </div>
             </div>
@@ -1015,9 +1168,11 @@ export default function App() {
           x={contextMenu.x}
           y={contextMenu.y}
           isOnCourt={contextPlayerIsOnCourt}
+          isResting={contextPlayerIsResting}
           onClose={() => setContextMenu(null)}
           onSave={handleSavePlayerEdit}
           onReturnToQueue={(pid) => movePlayerToQueue(pid)}
+          onMoveToRest={(pid) => movePlayerToRest(pid)}
           onResetWaitTimer={handleResetWaitTimer}
           onDelete={handleDeletePlayer}
         />

@@ -62,6 +62,7 @@ export function createSampleBoardState(): BoardState {
       playCount: spec.playCount ?? 0,
       waitingSince: now - spec.waitMins * 60_000,
       courtEnteredAt: null,
+      restEnteredAt: null,
     };
     queueIds.push(id);
   });
@@ -77,6 +78,7 @@ export function createSampleBoardState(): BoardState {
     courts,
     players,
     queueIds,
+    restIds: [],
     defaultTileCount: 4,
     gamesCompleted: 0,
   };
@@ -87,6 +89,7 @@ export function createEmptyBoardState(courtCount = 4, tileCount = 4): BoardState
     courts: Array.from({ length: courtCount }, (_, idx) => createDefaultCourt(idx + 1, tileCount)),
     players: {},
     queueIds: [],
+    restIds: [],
     defaultTileCount: tileCount,
     gamesCompleted: 0,
   };

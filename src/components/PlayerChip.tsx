@@ -6,7 +6,7 @@ import { formatDuration } from '../utils/boardHelpers';
 interface PlayerChipProps {
   player: Player;
   now: number;
-  location: 'queue' | 'court';
+  location: 'queue' | 'court' | 'rest';
   isSelected?: boolean;
   compact?: boolean;
   onSelect: (playerId: string) => void;
@@ -32,11 +32,14 @@ export const PlayerChip: React.FC<PlayerChipProps> = ({
   const elapsedMs =
     location === 'court' && player.courtEnteredAt
       ? now - player.courtEnteredAt
-      : now - player.waitingSince;
+      : location === 'rest' && player.restEnteredAt
+        ? now - player.restEnteredAt
+        : now - player.waitingSince;
 
-  const timerLabel = location === 'court' ? 'On' : 'Wait';
+  const timerLabel =
+    location === 'court' ? 'On' : location === 'rest' ? 'Rest' : 'Wait';
   const timeFormatted = formatDuration(elapsedMs);
-  const isQueueChip = location === 'queue';
+  const isQueueChip = location === 'queue' || location === 'rest';
 
   const openEditorFromElement = (
     el: HTMLElement,

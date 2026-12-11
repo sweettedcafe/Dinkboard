@@ -57,6 +57,7 @@ export interface Player {
   playCount: number;
   waitingSince: number;
   courtEnteredAt: number | null;
+  restEnteredAt?: number | null;
 }
 
 export interface Court {
@@ -72,12 +73,14 @@ export interface BoardState {
   courts: Court[];
   players: Record<string, Player>;
   queueIds: string[];
+  restIds: string[];
   defaultTileCount: number;
   gamesCompleted: number;
 }
 
 export type DragSource =
   | { kind: 'queue'; playerId: string }
+  | { kind: 'rest'; playerId: string }
   | { kind: 'court'; playerId: string; courtId: string; tileIndex: number };
 
 export interface ContextMenuState {
