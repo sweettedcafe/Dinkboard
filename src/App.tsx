@@ -53,6 +53,7 @@ export default function App() {
   const [now, setNow] = useState<number>(() => Date.now());
   const [skillFilter, setSkillFilter] = useState<SkillLevel | 'all'>('all');
   const [sortMode, setSortMode] = useState<QueueSortMode>('manual');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [dragSource, setDragSource] = useState<DragSource | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -764,10 +765,18 @@ export default function App() {
 
   // Filtered and sorted queue players
   const visibleQueuePlayers = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     const list = board.queueIds
       .map((id) => board.players[id])
       .filter((p): p is Player => Boolean(p))
-      .filter((p) => (skillFilter === 'all' ? true : p.skill === skillFilter));
+      .filter((p) => (skillFilter === 'all' ? true : p.skill === skillFilter))
+      .filter((p) => {
+        if (!query) return true;
+        const nameMatch = p.name.toLowerCase().includes(query);
+        const partnerMatch =
+          p.isFixed && p.fixedPartnerName.toLowerCase().includes(query);
+        return nameMatch || partnerMatch;
+      });
 
     if (sortMode === 'wait_desc') {
       return [...list].sort((a, b) => a.waitingSince - b.waitingSince);
@@ -782,7 +791,7 @@ export default function App() {
       return [...list].sort((a, b) => a.name.localeCompare(b.name));
     }
     return list;
-  }, [board.queueIds, board.players, skillFilter, sortMode]);
+  }, [board.queueIds, board.players, searchQuery, skillFilter, sortMode]);
 
   const allPlayersList = useMemo(() => Object.values(board.players), [board.players]);
 
@@ -897,13 +906,16 @@ export default function App() {
         <div className="w-full lg:w-[364px] xl:w-[384px] shrink-0 flex flex-col gap-4">
           <WaitingRack
             queuePlayers={visibleQueuePlayers}
+            totalQueueCount={board.queueIds.length}
             now={now}
             selectedPlayerId={selectedPlayerId}
             draggingFromOutsideQueue={Boolean(dragSource) && dragSource?.kind !== 'queue'}
             skillFilter={skillFilter}
             sortMode={sortMode}
+            searchQuery={searchQuery}
             onChangeSkillFilter={setSkillFilter}
             onChangeSortMode={setSortMode}
+            onChangeSearchQuery={setSearchQuery}
             onAddPlayer={handleAddPlayer}
             onLoadSamplePlayers={handleLoadSampleBoard}
             onSelectPlayer={(pid) =>

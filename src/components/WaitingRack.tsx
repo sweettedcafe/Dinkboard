@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
-import { ArrowUpDown, Plus, Users } from 'lucide-react';
+import { ArrowUpDown, Plus, Search, Users, X } from 'lucide-react';
 import { Player, QueueSortMode, SKILL_CONFIG, SkillLevel } from '../types/board';
 import { PlayerChip } from './PlayerChip';
 
 interface WaitingRackProps {
   queuePlayers: Player[];
+  totalQueueCount: number;
   now: number;
   selectedPlayerId: string | null;
   draggingFromOutsideQueue: boolean;
   skillFilter: SkillLevel | 'all';
   sortMode: QueueSortMode;
+  searchQuery: string;
   onChangeSkillFilter: (filter: SkillLevel | 'all') => void;
   onChangeSortMode: (mode: QueueSortMode) => void;
+  onChangeSearchQuery: (query: string) => void;
   onAddPlayer: (name: string, skill: SkillLevel, isFixed: boolean, fixedPartnerName: string) => void;
   onLoadSamplePlayers: () => void;
   onSelectPlayer: (playerId: string) => void;
@@ -24,13 +27,16 @@ interface WaitingRackProps {
 
 export const WaitingRack: React.FC<WaitingRackProps> = ({
   queuePlayers,
+  totalQueueCount,
   now,
   selectedPlayerId,
   draggingFromOutsideQueue,
   skillFilter,
   sortMode,
+  searchQuery,
   onChangeSkillFilter,
   onChangeSortMode,
+  onChangeSearchQuery,
   onAddPlayer,
   onLoadSamplePlayers,
   onSelectPlayer,
@@ -103,7 +109,9 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
           </p>
         </div>
         <span className="font-mono-tabular text-xs font-semibold text-slate-600 whitespace-nowrap shrink-0">
-          {queuePlayers.length} waiting
+          {queuePlayers.length !== totalQueueCount
+            ? `${queuePlayers.length}/${totalQueueCount} waiting`
+            : `${totalQueueCount} waiting`}
         </span>
       </div>
 
@@ -185,39 +193,66 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
         </div>
       </form>
 
-      {/* Filter & Sort Controls */}
-      <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg">
-          {filterOptions.map((opt) => (
+      {/* Search, Filter & Sort Controls */}
+      <div className="px-3.5 py-2.5 border-b border-slate-100 space-y-2">
+        <div className="relative">
+          <Search
+            className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onChangeSearchQuery(e.target.value)}
+            placeholder="Search waiting player or partner..."
+            aria-label="Search waiting players"
+            className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-slate-900"
+          />
+          {searchQuery && (
             <button
-              key={opt.id}
               type="button"
-              onClick={() => onChangeSkillFilter(opt.id)}
-              className={[
-                'px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap',
-                skillFilter === opt.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900',
-              ].join(' ')}
+              onClick={() => onChangeSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
             >
-              {opt.label}
+              <X className="w-3 h-3" />
             </button>
-          ))}
+          )}
         </div>
 
-        <div className="flex items-center gap-1 text-xs text-slate-600 shrink-0">
-          <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-          <select
-            aria-label="Sort waiting players"
-            value={sortMode}
-            onChange={(e) => onChangeSortMode(e.target.value as QueueSortMode)}
-            className="text-xs font-medium text-slate-700 bg-transparent border-0 pr-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-slate-900 rounded cursor-pointer"
-          >
-            <option value="manual">Manual Order</option>
-            <option value="wait_desc">Longest Wait</option>
-            <option value="plays_asc">Least Played</option>
-            <option value="name_asc">Name A–Z</option>
-          </select>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg">
+            {filterOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeSkillFilter(opt.id)}
+                className={[
+                  'px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap',
+                  skillFilter === opt.id
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900',
+                ].join(' ')}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 text-xs text-slate-600 shrink-0">
+            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+            <select
+              aria-label="Sort waiting players"
+              value={sortMode}
+              onChange={(e) => onChangeSortMode(e.target.value as QueueSortMode)}
+              className="text-xs font-medium text-slate-700 bg-transparent border-0 pr-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-slate-900 rounded cursor-pointer"
+            >
+              <option value="manual">Manual Order</option>
+              <option value="wait_desc">Longest Wait</option>
+              <option value="plays_asc">Least Played</option>
+              <option value="name_asc">Name A–Z</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -244,26 +279,52 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
       {/* Chips Grid */}
       <div className="p-2.5 sm:p-3 flex-1 overflow-y-auto min-h-[220px] lg:max-h-[calc(100vh-440px)]">
         {queuePlayers.length === 0 ? (
-          <div className="py-10 px-4 text-center space-y-3">
-            <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-              <Users className="w-5 h-5" aria-hidden="true" />
+          totalQueueCount > 0 && (searchQuery.trim() || skillFilter !== 'all') ? (
+            <div className="py-10 px-4 text-center space-y-2.5">
+              <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                <Search className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-slate-700">
+                  No matching waiting players
+                </p>
+                <p className="text-xs text-slate-500">
+                  No waiting chips match your current search or skill filter.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeSearchQuery('');
+                  onChangeSkillFilter('all');
+                }}
+                className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                Clear Search & Filters
+              </button>
             </div>
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-slate-700">
-                No waiting players
-              </p>
-              <p className="text-xs text-slate-500">
-                Add a player above or click Play Done on an active court to rotate players back.
-              </p>
+          ) : (
+            <div className="py-10 px-4 text-center space-y-3">
+              <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                <Users className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-slate-700">
+                  No waiting players
+                </p>
+                <p className="text-xs text-slate-500">
+                  Add a player above or click Play Done on an active court to rotate players back.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onLoadSamplePlayers}
+                className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                Load Sample Roster
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onLoadSamplePlayers}
-              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-            >
-              Load Sample Roster
-            </button>
-          </div>
+          )
         ) : (
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2 place-items-center">
             {queuePlayers.map((player) => (
