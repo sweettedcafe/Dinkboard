@@ -88,7 +88,7 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
         onDropOnQueue();
       }}
       className={[
-        'w-full lg:w-[350px] xl:w-[370px] shrink-0 bg-white border border-slate-200/90 rounded-xl shadow-xs flex flex-col overflow-hidden transition-colors',
+        'w-full lg:w-[364px] xl:w-[384px] shrink-0 bg-white border border-slate-200/90 rounded-xl shadow-xs flex flex-col overflow-hidden transition-colors',
         isDragOverRack ? 'ring-2 ring-slate-900 border-slate-900' : '',
       ].join(' ')}
     >
@@ -102,7 +102,7 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
             Drag or tap to place · Double-click or right-click to edit
           </p>
         </div>
-        <span className="font-mono-tabular text-xs font-semibold text-slate-600">
+        <span className="font-mono-tabular text-xs font-semibold text-slate-600 whitespace-nowrap shrink-0">
           {queuePlayers.length} waiting
         </span>
       </div>
@@ -239,7 +239,7 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
       )}
 
       {/* Chips Grid */}
-      <div className="p-3.5 flex-1 overflow-y-auto min-h-[260px] lg:max-h-[calc(100vh-290px)]">
+      <div className="p-2.5 sm:p-3 flex-1 overflow-y-auto min-h-[260px] lg:max-h-[calc(100vh-290px)]">
         {queuePlayers.length === 0 ? (
           <div className="py-10 px-4 text-center space-y-3">
             <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
@@ -262,7 +262,7 @@ export const WaitingRack: React.FC<WaitingRackProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 place-items-center">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 place-items-center">
             {queuePlayers.map((player) => (
               <div
                 key={player.id}

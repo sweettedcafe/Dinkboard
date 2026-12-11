@@ -101,7 +101,7 @@ export const PlayerChip: React.FC<PlayerChipProps> = ({
         skill.borderClass,
         isSelected ? 'ring-3 ring-amber-400 ring-offset-2 ring-offset-white -translate-y-0.5' : '',
         isQueueChip
-          ? 'w-[90px] h-[90px] sm:w-[98px] sm:h-[98px] px-1.5 py-1.5'
+          ? 'w-[74px] h-[74px] sm:w-[80px] sm:h-[80px] px-1.5 py-1.5'
           : compact
             ? 'w-[124px] h-[124px] px-3 py-2.5'
             : 'w-[128px] h-[128px] px-3 py-2.5',
@@ -112,16 +112,16 @@ export const PlayerChip: React.FC<PlayerChipProps> = ({
         aria-hidden="true"
         className={[
           'pointer-events-none absolute rounded-full border border-dashed border-white/30',
-          isQueueChip ? 'inset-1' : 'inset-1.5',
+          isQueueChip ? 'inset-[3px]' : 'inset-1.5',
         ].join(' ')}
       />
 
       {/* Top chord: Skill level + edit trigger */}
-      <div className="relative z-10 flex items-center justify-center gap-0.5 pt-0.5">
+      <div className="relative z-10 flex items-center justify-center gap-0.5">
         <span
           className={[
             'font-mono-tabular font-semibold tracking-wider text-white/90',
-            isQueueChip ? 'text-[9px]' : 'text-[10px]',
+            isQueueChip ? 'text-[8px] leading-none' : 'text-[10px]',
           ].join(' ')}
         >
           {skill.shortLabel}
@@ -145,7 +145,7 @@ export const PlayerChip: React.FC<PlayerChipProps> = ({
         <span
           className={[
             'font-bold tracking-[0.01em] line-clamp-2 break-words w-full',
-            isQueueChip ? 'text-[11px] leading-[1.1]' : 'text-[12.5px] leading-[1.15]',
+            isQueueChip ? 'text-[10px] leading-[1.05]' : 'text-[12.5px] leading-[1.15]',
           ].join(' ')}
         >
           {player.name}
@@ -155,7 +155,7 @@ export const PlayerChip: React.FC<PlayerChipProps> = ({
           <div
             className={[
               'mt-0.5 flex items-center justify-center gap-0.5 font-semibold text-amber-200 max-w-full min-w-0',
-              isQueueChip ? 'text-[8.5px] leading-tight' : 'text-[10px]',
+              isQueueChip ? 'text-[7px] leading-none' : 'text-[10px]',
             ].join(' ')}
           >
             <Link2
@@ -172,8 +172,8 @@ export const PlayerChip: React.FC<PlayerChipProps> = ({
       {/* Bottom chord: Wait timer & Play count */}
       <div
         className={[
-          'relative z-10 flex flex-col items-center leading-tight font-mono-tabular',
-          isQueueChip ? 'pb-0.5 text-[8.5px]' : 'pb-0.5 text-[10px]',
+          'relative z-10 flex flex-col items-center font-mono-tabular',
+          isQueueChip ? 'text-[7.5px] leading-[1.1] pb-0.5' : 'text-[10px] leading-tight pb-0.5',
         ].join(' ')}
       >
         <span className="text-white/95 whitespace-nowrap">
